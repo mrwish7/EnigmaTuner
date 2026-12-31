@@ -1,0 +1,20 @@
+# Build output
+/build/
+/build-*/
+/out/
+
+# Editor / tool state
+/.vscode/
+/.vs/
+/.cache/
+compile_commands.json
+*.user
+
+# Captures and outputs that may contain broadcast content
+*.ts
+*.eti
+*.sdp
+
+# Python
+__pycache__/
+*.pyc

@@ -1,0 +1,77 @@
+# Builds EnigmaTuner.exe (MSYS2 UCRT64, fully static) and publishes a GitHub release.
+# Triggered by pushing a tag such as v0.2.0 (a tag with a suffix, e.g. v0.2.0-beta1, becomes a
+# pre-release). It can also be run by hand from the Actions tab: that builds the zip and keeps
+# it as a workflow artifact without making a release.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            zip
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-SDL2
+            mingw-w64-ucrt-x86_64-libssh2
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-zlib
+
+      - name: Version from tag
+        id: ver
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then v="${GITHUB_REF_NAME#v}"; else v="0.0.0-dev"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Building version $v"
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DENIGMATUNER_VERSION=${{ steps.ver.outputs.version }}
+          cmake --build build
+
+      - name: Check the exe needs only Windows DLLs
+        run: |
+          objdump -p build/EnigmaTuner.exe | grep 'DLL Name' | tee dlls.txt
+          if grep -viE 'DLL Name: (api-ms-win-|advapi32|crypt32|gdi32|imm32|iphlpapi|kernel32|ole32|oleaut32|opengl32|setupapi|shell32|user32|version|winmm|ws2_32|bcrypt|cfgmgr32|dwmapi|uxtheme)' dlls.txt; then
+            echo "::error::EnigmaTuner.exe depends on a non-system DLL (listed above)"
+            exit 1
+          fi
+
+      - name: Package
+        run: |
+          mkdir -p dist/EnigmaTuner
+          cp build/EnigmaTuner.exe README.md LICENSE THIRD_PARTY_NOTICES.md dist/EnigmaTuner/
+          cp -r LICENSES dist/EnigmaTuner/
+          cd dist && zip -r -9 EnigmaTuner.zip EnigmaTuner
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EnigmaTuner-${{ steps.ver.outputs.version }}
+          path: dist/EnigmaTuner.zip
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/EnigmaTuner.zip
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true

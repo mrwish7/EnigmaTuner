@@ -1,0 +1,8 @@
+* text=auto
+
+# The helper runs on the receiver (Linux): always LF
+*.py text eol=lf
+*.sh text eol=lf
+
+*.ico binary
+*.png binary
