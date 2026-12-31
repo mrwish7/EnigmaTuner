@@ -86,15 +86,22 @@ set(SOURCES
   ${E2TUNE_H})
 
 # Version shown in the window title and the exe's properties; release builds pass the git tag
-# (-DENIGMATUNER_VERSION=1.2.3). Suffixes such as 1.2.3-beta are allowed.
-set(ENIGMATUNER_VERSION "0.1.0" CACHE STRING "EnigmaTuner version (x.y.z)")
-string(REGEX MATCH "^([0-9]+)\\.([0-9]+)\\.([0-9]+)" _ver_ok "${ENIGMATUNER_VERSION}")
+# (-DENIGMATUNER_VERSION=1.2.3). 1 and 1.2 are accepted (missing parts are 0), as are suffixes
+# such as 1.2.3-beta.
+set(ENIGMATUNER_VERSION "0.1.0" CACHE STRING "EnigmaTuner version (x, x.y or x.y.z)")
+string(REGEX MATCH "^([0-9]+)(\\.([0-9]+))?(\\.([0-9]+))?" _ver_ok "${ENIGMATUNER_VERSION}")
 if(_ver_ok)
   set(VER_MAJOR ${CMAKE_MATCH_1})
-  set(VER_MINOR ${CMAKE_MATCH_2})
-  set(VER_PATCH ${CMAKE_MATCH_3})
+  set(VER_MINOR 0)
+  set(VER_PATCH 0)
+  if(CMAKE_MATCH_3)
+    set(VER_MINOR ${CMAKE_MATCH_3})
+  endif()
+  if(CMAKE_MATCH_5)
+    set(VER_PATCH ${CMAKE_MATCH_5})
+  endif()
 else()
-  message(FATAL_ERROR "ENIGMATUNER_VERSION must start with x.y.z, got '${ENIGMATUNER_VERSION}'")
+  message(FATAL_ERROR "ENIGMATUNER_VERSION must start with a number (x, x.y or x.y.z), got '${ENIGMATUNER_VERSION}'")
 endif()
 
 if(WIN32)
